@@ -1,7 +1,8 @@
-name: Build Fling APK
+name: Build APK and Release
 
 on:
   push:
+    branches: [main, master]
   workflow_dispatch:
 
 permissions:
@@ -13,42 +14,43 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Unzip the uploaded project
+      - name: Find the project (unzip it if it is still zipped)
         run: |
-          set -e
-          if ls *.zip >/dev/null 2>&1; then
-            Z=$(ls *.zip | head -n1)
-            mkdir -p _proj
-            unzip -q -o "$Z" -d _proj
-            S=$(find _proj -name settings.gradle | head -n1)
-            echo "PROJ=$(dirname "$S")" >> "$GITHUB_ENV"
-          else
-            echo "PROJ=." >> "$GITHUB_ENV"
+          if [ ! -f settings.gradle.kts ] && ls ./*.zip >/dev/null 2>&1; then
+            mkdir -p _src
+            for z in ./*.zip; do unzip -q -o "$z" -d _src; done
           fi
+          SETTINGS=$(find . -name settings.gradle.kts -not -path "./.git/*" | head -n 1)
+          echo "Project folder: $(dirname "$SETTINGS")"
+          echo "SRC=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: 17
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: 8.7
 
-      - name: Build APK
+      - name: Build debug APK
         run: |
-          cd "$PROJ"
-          gradle assembleRelease --no-daemon --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Fling.apk"
+          cd "$SRC"
+          gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Name the APK
+        run: |
+          cp "$SRC"/app/build/outputs/apk/debug/*.apk "$GITHUB_WORKSPACE/Fling.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Fling-apk
+          name: Fling-debug-apk
           path: Fling.apk
 
-      - name: Publish to Releases
+      - name: Create release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: Fling build ${{ github.run_number }}
+          tag_name: v1.0.${{ github.run_number }}
+          name: Fling v1.0.${{ github.run_number }}
+          body: Fling offline file transfer. Download Fling.apk below and install it.
           files: Fling.apk
