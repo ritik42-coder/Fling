@@ -91,3 +91,24 @@ jobs:
             ${{ env.PCDIR }}/dist/*.exe
             ${{ env.PCDIR }}/dist/*.dmg
             ${{ env.PCDIR }}/dist/*.AppImage
+
+  release:
+    name: Publish to Releases
+    needs: [android, pc]
+    if: ${{ !cancelled() && needs.android.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          find out -type f \( -name '*.apk' -o -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' \) -print0 |
+            xargs -0 gh release create "v${{ github.run_number }}" --target "${{ github.sha }}" --title "Fling build ${{ github.run_number }}" --notes "Automatic build" --latest
