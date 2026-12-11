@@ -19,7 +19,7 @@ jobs:
         run: |
           if [ ! -f settings.gradle.kts ] && ls ./*.zip >/dev/null 2>&1; then
             mkdir -p _src
-            for z in ./*.zip; do unzip -q -o "$z" -d _src; done
+            for z in ./*.zip; do if command -v unzip >/dev/null; then unzip -q -o "$z" -d _src; else 7z x -y -o_src "$z" >/dev/null; fi; done
           fi
           SETTINGS=$(find . -name settings.gradle.kts -not -path "./.git/*" | head -n 1)
           echo "SRC=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
@@ -63,7 +63,7 @@ jobs:
         run: |
           if [ ! -d pc ] && ls ./*.zip >/dev/null 2>&1; then
             mkdir -p _src
-            for z in ./*.zip; do unzip -q -o "$z" -d _src; done
+            for z in ./*.zip; do if command -v unzip >/dev/null; then unzip -q -o "$z" -d _src; else 7z x -y -o_src "$z" >/dev/null; fi; done
           fi
           PKG=$(find . -path ./node_modules -prune -o -path "*/pc/package.json" -print -not -path "./.git/*" | head -n 1)
           echo "PCDIR=$(dirname "$PKG")" >> "$GITHUB_ENV"
